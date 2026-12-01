@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Apex Circuit</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="boot">Building the circuit…</div>
+    <div id="ui">
+      <section id="menu">
+        <p class="eyebrow">Unofficial fan circuit</p>
+        <h1>Apex Circuit</h1>
+        <p class="lede">
+          Two laps on a 3 km road course. Pick a car, then chase the grid.
+          Bodywork is original geometry scaled to published length, width, height,
+          and wheelbase. Pace comes from published power, torque, mass, and top speed.
+        </p>
+        <div id="roster"></div>
+        <div id="dossier"></div>
+        <button id="start" type="button">Start from the grid</button>
+        <p class="fine">
+          Not affiliated with, sponsored by, or endorsed by Lamborghini, Mercedes-Benz,
+          Ford, Porsche, Ferrari, or any other manufacturer. Names identify the
+          real cars these driveable models are based on.
+        </p>
+      </section>
+
+      <section id="hud" hidden>
+        <div id="board"></div>
+        <div class="cluster">
+          <div class="speed-wrap">
+            <div id="speed">0</div>
+            <div id="unit">km/h</div>
+          </div>
+          <div id="gear">N</div>
+          <div class="rpm"><div id="rpmbar"></div></div>
+          <div id="tc">TC</div>
+        </div>
+        <div id="timing">
+          <div><span>Lap</span><strong id="lap">1/2</strong></div>
+          <div><span>Last</span><strong id="last">--:--.---</strong></div>
+          <div><span>Best</span><strong id="best">--:--.---</strong></div>
+          <div><span>Race</span><strong id="total">0:00.000</strong></div>
+        </div>
+        <canvas id="map" width="210" height="210"></canvas>
+        <p id="help">W A S D drive · Space handbrake · C camera · T traction control · R reset · M mute · Esc pause</p>
+      </section>
+
+      <div id="countdown" hidden>3</div>
+      <div id="pause" hidden>Paused</div>
+      <section id="finish" hidden>
+        <p class="eyebrow">Chequered flag</p>
+        <h2 id="finish-title">P1</h2>
+        <p id="finish-detail"></p>
+        <div id="results"></div>
+        <button id="again" type="button">Back to the garage</button>
+      </section>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
