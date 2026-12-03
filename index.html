@@ -52,11 +52,33 @@
       <div id="countdown" hidden>3</div>
       <div id="pause" hidden>Paused</div>
       <section id="finish" hidden>
-        <p class="eyebrow">Chequered flag</p>
-        <h2 id="finish-title">P1</h2>
-        <p id="finish-detail"></p>
-        <div id="results"></div>
-        <button id="again" type="button">Back to the garage</button>
+        <div class="finish-card">
+          <div class="finish-head">
+            <div>
+              <p class="eyebrow">Chequered flag · 2 Laps</p>
+              <h2 id="finish-title">P1</h2>
+              <p id="finish-detail"></p>
+            </div>
+            <div class="finish-badge" id="finish-badge">1ST</div>
+          </div>
+
+          <div id="finish-stats" class="finish-stats"></div>
+
+          <div class="results-wrap">
+            <div class="results-header">
+              <span>Pos</span>
+              <span>Driver / Car</span>
+              <span>Best Lap</span>
+              <span>Time / Gap</span>
+            </div>
+            <div id="results"></div>
+          </div>
+
+          <div class="finish-actions">
+            <button id="race-again" type="button">Race again</button>
+            <button id="again" type="button" class="secondary">Back to the garage</button>
+          </div>
+        </div>
       </section>
     </div>
     <script type="module" src="/src/main.js"></script>

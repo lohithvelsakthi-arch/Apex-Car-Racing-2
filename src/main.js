@@ -16,6 +16,7 @@ const hud = document.querySelector("#hud");
 const roster = document.querySelector("#roster");
 const dossier = document.querySelector("#dossier");
 const startBtn = document.querySelector("#start");
+const raceAgainBtn = document.querySelector("#race-again");
 const againBtn = document.querySelector("#again");
 const countdownEl = document.querySelector("#countdown");
 const pauseEl = document.querySelector("#pause");
@@ -125,9 +126,12 @@ function boot() {
       travel: 0,
       canLap: false,
       laps: 0,
+      lapTimes: [],
       lastLap: null,
       bestLap: Infinity,
       lapStart: 0,
+      finishTime: null,
+      topSpeedKmh: 0,
       acc: 0,
       isPlayer: false,
     };
@@ -152,6 +156,7 @@ function boot() {
   window.addEventListener("blur", () => keys.clear());
   renderer.domElement.addEventListener("click", () => window.focus());
   startBtn.addEventListener("click", () => beginRace());
+  raceAgainBtn.addEventListener("click", () => beginRace());
   againBtn.addEventListener("click", returnToGarage);
   renderer.setAnimationLoop(frame);
   bootEl.classList.add("done");
@@ -277,9 +282,12 @@ function placeCar(car, pose) {
   car.travel = 0;
   car.canLap = false;
   car.laps = 0;
+  car.lapTimes = [];
   car.lastLap = null;
   car.bestLap = Infinity;
   car.lapStart = 0;
+  car.finishTime = null;
+  car.topSpeedKmh = 0;
   car.acc = 0;
 }
 
@@ -312,15 +320,59 @@ function finishRace() {
   mode = "finished";
   audio.silence();
   audio.playFinish();
+  hud.hidden = true;
+  pauseEl.hidden = true;
+  countdownEl.hidden = true;
+
   const ranked = standings();
   const place = ranked.findIndex((car) => car.isPlayer) + 1;
   const player = racers.find((car) => car.isPlayer);
-  document.querySelector("#finish-title").textContent = `P${place}`;
+  const ordinals = ["1ST", "2ND", "3RD", "4TH", "5TH", "6TH"];
+  const headline = place === 1 ? "Victory!" : place <= 3 ? "Podium Finish" : "Race Complete";
+
+  document.querySelector("#finish-title").textContent = `P${place} — ${headline}`;
+  document.querySelector("#finish-badge").textContent = ordinals[place - 1] || `P${place}`;
   document.querySelector("#finish-detail").textContent =
-    `${player.spec.make} ${player.spec.model} · total ${formatTime(raceTime)} · best ${formatTime(player.bestLap)}`;
-  document.querySelector("#results").innerHTML = ranked
-    .map((car, index) => `<div><span>P${index + 1} ${car.driver}</span><span>${car.spec.model}</span></div>`)
+    `${player.spec.make} ${player.spec.model} · ${LAPS} Laps · ${(track.length * LAPS / 1000).toFixed(2)} km`;
+
+  const lap1 = formatTime(player.lapTimes[0]);
+  const lap2 = formatTime(player.lapTimes[1]);
+  document.querySelector("#finish-stats").innerHTML = [
+    ["Total Time", formatTime(raceTime)],
+    ["Best Lap", formatTime(player.bestLap)],
+    ["Lap Splits", `${lap1} / ${lap2}`],
+    ["Top Speed", `${Math.round(player.topSpeedKmh)} km/h`],
+  ]
+    .map(([label, value]) => `<div class="finish-stat"><span>${label}</span><strong>${value}</strong></div>`)
     .join("");
+
+  const leaderDist = ranked[0].raceDistance;
+  document.querySelector("#results").innerHTML = ranked
+    .map((car, index) => {
+      const pos = index + 1;
+      const swatch = `#${car.spec.color.toString(16).padStart(6, "0")}`;
+      const bestText = formatTime(car.bestLap);
+      let timeText;
+      if (car.finishTime != null) {
+        timeText = formatTime(car.finishTime);
+      } else {
+        const gapMeters = Math.max(0, leaderDist - car.raceDistance);
+        const speedMps = Math.max(20, Math.abs(car.state.vx));
+        timeText = `+${(gapMeters / speedMps).toFixed(2)}s`;
+      }
+      const cls = `result-row${car.isPlayer ? " me" : ""}${pos <= 3 ? ` p${pos}` : ""}`;
+      return `<div class="${cls}">
+        <span class="col-pos">P${pos}</span>
+        <span class="result-driver">
+          <i class="swatch" style="background:${swatch}"></i>
+          <span><strong>${car.driver}</strong><small>${car.spec.make} ${car.spec.model}</small></span>
+        </span>
+        <span class="col-lap">${bestText}</span>
+        <span class="col-time">${timeText}</span>
+      </div>`;
+    })
+    .join("");
+
   finishEl.hidden = false;
 }
 
@@ -358,13 +410,18 @@ function frame(now) {
   } else if (mode === "race") {
     raceTime += dt;
     simulate(dt);
+  } else if (mode === "finished") {
+    menuAngle += dt * 0.22;
+    const player = racers.find((car) => car.isPlayer) || racers[selected];
+    camera.position.set(player.state.x + Math.sin(menuAngle) * 9.5, 2.6, player.state.z + Math.cos(menuAngle) * 9.5);
+    camera.lookAt(player.state.x, 0.75, player.state.z);
   }
 
   const focus = (mode === "menu" ? racers[selected] : racers.find((car) => car.isPlayer)) || racers[selected] || racers[0];
-  if (mode !== "menu") chaseCamera(focus.state, dt);
+  if (mode !== "menu" && mode !== "finished") chaseCamera(focus.state, dt);
   racers.forEach((car) => updateCarVisual(car.visual, car.state, dt));
   aimSun(focus.state.x, focus.state.z);
-  if (mode !== "menu") {
+  if (mode !== "menu" && mode !== "finished") {
     updateHud(focus);
     if (mode === "race") {
       audio.update(focus.state.rpm, playerThrottle(), focus.state.slip, focus.spec.redline);
@@ -404,6 +461,7 @@ function simulate(dt) {
     const postSample = track.samples[postIdx];
     const postLateral = (car.state.x - postSample.x) * postSample.rx + (car.state.z - postSample.z) * postSample.rz;
     contain(car, postSample, postLateral);
+    car.topSpeedKmh = Math.max(car.topSpeedKmh, Math.abs(car.state.vx) * 3.6);
     noteLap(car, postIdx);
   }
   separateCars();
@@ -490,8 +548,12 @@ function noteLap(car, index) {
     car.laps += 1;
     const lapTime = raceTime - car.lapStart;
     if (lapTime > 2) {
+      car.lapTimes.push(lapTime);
       car.lastLap = lapTime;
       car.bestLap = Math.min(car.bestLap, lapTime);
+    }
+    if (car.laps >= LAPS && car.finishTime == null) {
+      car.finishTime = raceTime;
     }
     car.lapStart = raceTime;
     if (car.isPlayer && car.laps >= LAPS) finishRace();
